@@ -1,4 +1,5 @@
 @startuml
+!define RELATIVE_INCLUDE relative
 !include ../vendor/C4-PlantUML/C4_Container.puml
 
 title Диаграмма контейнеров — «Кинобездна» (To-Be)
