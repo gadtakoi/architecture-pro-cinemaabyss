@@ -49,6 +49,11 @@
    ```
 - Протестируйте постепенный переход, изменив переменную окружения MOVIES_MIGRATION_PERCENT в файле docker-compose.yml.
 
+Реализация: [src/microservices/proxy](src/microservices/proxy) — Go, стандартная библиотека.
+- `/api/movies` уходит в movies-service с вероятностью `MOVIES_MIGRATION_PERCENT`, остальные запросы — в монолит; при `GRADUAL_MIGRATION=false` весь трафик идёт в микросервис.
+- `/api/events` проксируется в events-service.
+- Проверено: 0 % — все запросы в монолит, 100 % — все в movies-service, 50 % — трафик делится примерно поровну.
+
 ### 2. Kafka
  Вам как архитектуру нужно также проверить гипотезу насколько просто реализовать применение Kafka в данной архитектуре.
 
@@ -60,6 +65,15 @@
 
 Необходимые тесты для проверки этого API вызываются при запуске npm run test:local из папки tests/postman 
 Приложите скриншот тестов и скриншот состояния топиков Kafka http://localhost:8090 
+
+Реализация: [src/microservices/events](src/microservices/events) — Go.
+- `POST /api/events/{movie,user,payment}` публикует событие в топики `movie-events`, `user-events`, `payment-events`.
+
+- ![Postman tests](docs/screenshots/task2-postman-tests.png)
+
+Состояние топиков Kafka:
+
+![Kafka topics](docs/screenshots/task2-kafka-topics.png)
 
 
 ## Задание 3
