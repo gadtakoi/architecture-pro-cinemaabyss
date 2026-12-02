@@ -47,7 +47,7 @@ spec:
     spec:
       containers:
       - name: zookeeper
-        image: wurstmeister/zookeeper
+        image: zookeeper:3.8
         ports:
         - containerPort: 2181
           name: client
@@ -60,16 +60,18 @@ spec:
             memory: "256Mi"
             cpu: "100m"
           limits:
-            memory: "512Mi"
+            memory: "1Gi"
             cpu: "500m"
         env:
+        - name: JVMFLAGS
+          value: "-Xms64m -Xmx256m"
         - name: ZOOKEEPER_CLIENT_PORT
           value: "2181"
         - name: ZOOKEEPER_TICK_TIME
           value: "2000"
         volumeMounts:
         - name: zookeeper-data
-          mountPath: /var/lib/zookeeper/data
+          mountPath: /data
         readinessProbe:
           tcpSocket:
             port: 2181
@@ -141,6 +143,8 @@ spec:
             memory: "1Gi"
             cpu: "1000m"
         env:
+        - name: KAFKA_HEAP_OPTS
+          value: "-Xmx512m -Xms512m"
         - name: KAFKA_ADVERTISED_LISTENERS
           value: PLAINTEXT://kafka:9092
         - name: KAFKA_LISTENERS

@@ -298,6 +298,25 @@ cat .docker/config.json | base64
 #### Шаг 3
 Добавьте сюда скриншота вывода при вызове https://cinemaabyss.example.com/api/movies и  скриншот вывода event-service после вызова тестов.
 
+Реализация:
+- [src/kubernetes/events-service.yaml](src/kubernetes/events-service.yaml) — Deployment и Service `events-service` (порт 8082, `KAFKA_BROKERS=kafka:9092`, readiness/liveness `/api/events/health`).
+- [src/kubernetes/proxy-service.yaml](src/kubernetes/proxy-service.yaml) — Deployment и Service `proxy-service` (порт 8000, URL сервисов и фиче-флаг из `cinemaabyss-config`, readiness/liveness `/health`).
+- [src/kubernetes/ingress.yaml](src/kubernetes/ingress.yaml) — `/` → `proxy-service:8000`, `/api/events` → `events-service:8082`, `ingressClassName: nginx`.
+- [src/kubernetes/configmap.yaml](src/kubernetes/configmap.yaml) — добавлен `EVENTS_SERVICE_URL`.
+- Образы в `monolith.yaml`, `movies-service.yaml` заменены на `ghcr.io/gadtakoi/architecture-pro-cinemaabyss/*`.
+- В `dockerconfigsecret.yaml` оставлен валидный placeholder: GHCR-пакеты приватные, для реального pull нужно вставить base64 от `~/.docker/config.json` после `docker login ghcr.io` с PAT (`read:packages`).
+- В `kafka.yaml` для локального кластера подняты лимиты JVM (zookeeper переведён на `zookeeper:3.8`, heap Kafka/Zookeeper ограничен) — старый `wurstmeister/zookeeper` (Java 7) не учитывал cgroup-лимиты.
+
+Проверено на локальном кластере (kind + ingress-nginx, `MOVIES_MIGRATION_PERCENT=100`): все поды `Running`, `kubectl -n cinemaabyss get pod` — 7 подов. Postman-тесты в окружении `kubernetes`: 22 запроса, 42 проверки, 0 ошибок (health-чеки также зелёные).
+
+Вывод `GET http://cinemaabyss.example.com/api/movies`:
+
+![API movies через ingress](docs/screenshots/task3-k8s-movies.png)
+
+Логи event-service после вызова тестов:
+
+![Логи event-service](docs/screenshots/task3-k8s-events-log.png)
+
 
 ## Задание 4
 Для простоты дальнейшего обновления и развертывания вам как архитектуру необходимо так же реализовать helm-чарты для прокси-сервиса и проверить работу 
