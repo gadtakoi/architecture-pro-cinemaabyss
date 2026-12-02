@@ -126,6 +126,14 @@ jobs:
 Как только сборка отработает и в github registry появятся ваши образы, можно переходить к блоку настройки Kubernetes
 Успешным результатом данного шага является "зеленая" сборка и "зеленые" тесты
 
+Реализация:
+- [.github/workflows/docker-build-push.yml](.github/workflows/docker-build-push.yml) — триггеры `push` в `main`, `master`, `cinema`; добавлены сборка и пуш образов `events-service` и `proxy-service` в GHCR (как и для monolith/movies, теги semver, sha, ветка, latest).
+- [.github/workflows/api-tests.yml](.github/workflows/api-tests.yml) — при пуше поднимает весь стек через `docker compose up -d --build --wait`, собирает образ тестов и запускает Newman с окружением `docker`; отчёты сохраняются артефактом.
+- [docker-compose.yml](docker-compose.yml) — healthcheck для monolith, movies-service, events-service и proxy-service, зависимости от postgres через `condition: service_healthy`: это убирает гонку старта сервисов с БД в CI.
+- [tests/postman/Dockerfile](tests/postman/Dockerfile) — `npm install --legacy-peer-deps`, иначе установка падает из-за peer-конфликта `newman-reporter-htmlextra` (требует newman ^6, в проекте 5.x).
+
+Проверено в чистом окружении: 22 запроса, 42 проверки, 0 ошибок.
+
 
 ### Proxy в Kubernetes
 
