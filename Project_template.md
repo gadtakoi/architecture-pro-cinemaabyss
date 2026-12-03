@@ -307,9 +307,9 @@ cat .docker/config.json | base64
 - В `dockerconfigsecret.yaml` оставлен валидный placeholder: GHCR-пакеты приватные, для реального pull нужно вставить base64 от `~/.docker/config.json` после `docker login ghcr.io` с PAT (`read:packages`).
 - В `kafka.yaml` для локального кластера подняты лимиты JVM (zookeeper переведён на `zookeeper:3.8`, heap Kafka/Zookeeper ограничен) — старый `wurstmeister/zookeeper` (Java 7) не учитывал cgroup-лимиты.
 
-Проверено на локальном кластере (kind + ingress-nginx, `MOVIES_MIGRATION_PERCENT=100`): все поды `Running`, `kubectl -n cinemaabyss get pod` — 7 подов. Postman-тесты в окружении `kubernetes`: 22 запроса, 42 проверки, 0 ошибок (health-чеки также зелёные).
+Проверено на локальном кластере (kind + ingress-nginx, `MOVIES_MIGRATION_PERCENT=100`): все поды `Running`, `kubectl -n cinemaabyss get pod` — 7 подов, `https://cinemaabyss.example.com/api/movies` возвращает 200 и список фильмов. Postman-тесты в окружении `kubernetes`: 22 запроса, 42 проверки, 0 ошибок (health-чеки также зелёные).
 
-Вывод `GET http://cinemaabyss.example.com/api/movies`:
+Вывод `curl -k https://cinemaabyss.example.com/api/movies` через ingress (ingress-nginx отдаёт самоподписанный сертификат, поэтому `-k`):
 
 ![API movies через ingress](docs/screenshots/task3-k8s-movies.png)
 
