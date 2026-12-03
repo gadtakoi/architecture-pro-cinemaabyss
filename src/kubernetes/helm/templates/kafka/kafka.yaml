@@ -72,13 +72,15 @@ spec:
         resources:
           {{- toYaml .Values.zookeeper.resources | nindent 10 }}
         env:
+        - name: JVMFLAGS
+          value: {{ .Values.zookeeper.jvmFlags | quote }}
         - name: ZOOKEEPER_CLIENT_PORT
           value: "2181"
         - name: ZOOKEEPER_TICK_TIME
           value: "2000"
         volumeMounts:
         - name: zookeeper-data
-          mountPath: /var/lib/zookeeper/data
+          mountPath: /data
         readinessProbe:
           tcpSocket:
             port: 2181
@@ -164,6 +166,8 @@ spec:
         resources:
           {{- toYaml .Values.kafka.resources | nindent 10 }}
         env:
+        - name: KAFKA_HEAP_OPTS
+          value: {{ .Values.kafka.heapOpts | quote }}
         - name: KAFKA_ADVERTISED_LISTENERS
           value: PLAINTEXT://kafka:9092
         - name: KAFKA_LISTENERS

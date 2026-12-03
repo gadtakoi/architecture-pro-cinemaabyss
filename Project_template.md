@@ -392,6 +392,20 @@ minikube tunnel
 https://cinemaabyss.example.com/api/movies
 и приложите скриншот развертывания helm и вывода https://cinemaabyss.example.com/api/movies
 
+Установка:
+
+```bash
+kubectl delete all --all -n cinemaabyss
+kubectl delete namespace cinemaabyss
+helm install cinemaabyss ./src/kubernetes/helm --namespace cinemaabyss --create-namespace
+```
+
+Проверено: `helm list` — `cinemaabyss` в статусе `deployed`, 7 подов `Running`, `https://cinemaabyss.example.com/api/movies` возвращает 200, Postman `kubernetes` — 22 запроса / 42 проверки / 0 ошибок.
+
+![Helm release](docs/screenshots/task4-helm.png)
+
+![API movies после Helm](docs/screenshots/task4-helm-movies.png)
+
 
 # Задание 5
 Компания планирует активно развиваться и для повышения надежности, безопасности, реализации сетевых паттернов типа Circuit Breaker и канареечного деплоя вам как архитектору необходимо развернуть istio и настроить circuit breaker для monolith и movies сервисов.
