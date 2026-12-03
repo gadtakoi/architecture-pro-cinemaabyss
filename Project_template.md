@@ -472,6 +472,13 @@ You can see 21 for the upstream_rq_pending_overflow value which means 21 calls s
 
 Приложите скриншот работы circuit breaker'а
 
+Реализация:
+- [src/kubernetes/circuit-breaker-config.yaml](src/kubernetes/circuit-breaker-config.yaml) — DestinationRule для `movies-service` и `monolith`: `maxConnections: 1`, `http1MaxPendingRequests: 1`, `maxRequestsPerConnection: 1`, outlierDetection (1 ошибка 5xx за 2s, ejection 30s, 100%).
+- Istio 1.30.9 установлен Helm-чартами `base`, `istiod`, `gateway`; namespace `cinemaabyss` помечен `istio-injection=enabled`, деплойменты перезапущены — поды приложений `2/2` (sidecar). В kind образы Istio брались с `mirror.gcr.io/istio` (Docker Hub из узла работал нестабильно); в обычном кластере `--set global.hub` не нужен.
+- Fortio: 50 соединений, 500 запросов → `Code 200: 13 (2.6 %)`, `Code 503: 487 (97.4 %)`; в конфигурации кластера `max_connections=1`, `max_pending_requests=1`; метрика `response_flags=UO` — 487.
+
+![Circuit breaker](docs/screenshots/task5-circuit-breaker.png)
+
 Удаляем все
 ```bash
 istioctl uninstall --purge
