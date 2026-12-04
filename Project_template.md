@@ -5,7 +5,9 @@
 1. Спроектируйте to be архитектуру КиноБездны, разделив всю систему на отдельные домены и организовав интеграционное взаимодействие и единую точку вызова сервисов.
 Результат представьте в виде контейнерной диаграммы в нотации С4.
 Добавьте ссылку на файл в этот шаблон
-[ссылка на файл](ссылка)
+[Диаграмма контейнеров C4 (To-Be)](diagrams/task1-c4-container.puml)
+
+Синхронные вызовы идут через API Gateway, асинхронное взаимодействие — через Kafka.
 
 
 ## Задание 2
@@ -47,6 +49,11 @@
    ```
 - Протестируйте постепенный переход, изменив переменную окружения MOVIES_MIGRATION_PERCENT в файле docker-compose.yml.
 
+Реализация: [src/microservices/proxy](src/microservices/proxy) — Go, стандартная библиотека.
+- `/api/movies` уходит в movies-service с вероятностью `MOVIES_MIGRATION_PERCENT`, остальные запросы — в монолит; при `GRADUAL_MIGRATION=false` весь трафик идёт в микросервис.
+- `/api/events` проксируется в events-service.
+- Проверено: 0 % — все запросы в монолит, 100 % — все в movies-service, 50 % — трафик делится примерно поровну.
+
 ### 2. Kafka
  Вам как архитектуру нужно также проверить гипотезу насколько просто реализовать применение Kafka в данной архитектуре.
 
@@ -58,6 +65,15 @@
 
 Необходимые тесты для проверки этого API вызываются при запуске npm run test:local из папки tests/postman 
 Приложите скриншот тестов и скриншот состояния топиков Kafka http://localhost:8090 
+
+Реализация: [src/microservices/events](src/microservices/events) — Go.
+- `POST /api/events/{movie,user,payment}` публикует событие в топики `movie-events`, `user-events`, `payment-events`.
+
+- ![Postman tests](docs/screenshots/task2-postman-tests.png)
+
+Состояние топиков Kafka:
+
+![Kafka topics](docs/screenshots/task2-kafka-topics.png)
 
 
 ## Задание 3
@@ -109,6 +125,14 @@ jobs:
 ```
 Как только сборка отработает и в github registry появятся ваши образы, можно переходить к блоку настройки Kubernetes
 Успешным результатом данного шага является "зеленая" сборка и "зеленые" тесты
+
+Реализация:
+- [.github/workflows/docker-build-push.yml](.github/workflows/docker-build-push.yml) — триггеры `push` в `main`, `master`, `cinema`; добавлены сборка и пуш образов `events-service` и `proxy-service` в GHCR (как и для monolith/movies, теги semver, sha, ветка, latest).
+- [.github/workflows/api-tests.yml](.github/workflows/api-tests.yml) — при пуше поднимает весь стек через `docker compose up -d --build --wait`, собирает образ тестов и запускает Newman с окружением `docker`; отчёты сохраняются артефактом.
+- [docker-compose.yml](docker-compose.yml) — healthcheck для monolith, movies-service, events-service и proxy-service, зависимости от postgres через `condition: service_healthy`: это убирает гонку старта сервисов с БД в CI.
+- [tests/postman/Dockerfile](tests/postman/Dockerfile) — `npm install --legacy-peer-deps`, иначе установка падает из-за peer-конфликта `newman-reporter-htmlextra` (требует newman ^6, в проекте 5.x).
+
+Проверено в чистом окружении: 22 запроса, 42 проверки, 0 ошибок.
 
 
 ### Proxy в Kubernetes
@@ -274,6 +298,25 @@ cat .docker/config.json | base64
 #### Шаг 3
 Добавьте сюда скриншота вывода при вызове https://cinemaabyss.example.com/api/movies и  скриншот вывода event-service после вызова тестов.
 
+Реализация:
+- [src/kubernetes/events-service.yaml](src/kubernetes/events-service.yaml) — Deployment и Service `events-service` (порт 8082, `KAFKA_BROKERS=kafka:9092`, readiness/liveness `/api/events/health`).
+- [src/kubernetes/proxy-service.yaml](src/kubernetes/proxy-service.yaml) — Deployment и Service `proxy-service` (порт 8000, URL сервисов и фиче-флаг из `cinemaabyss-config`, readiness/liveness `/health`).
+- [src/kubernetes/ingress.yaml](src/kubernetes/ingress.yaml) — `/` → `proxy-service:8000`, `/api/events` → `events-service:8082`, `ingressClassName: nginx`.
+- [src/kubernetes/configmap.yaml](src/kubernetes/configmap.yaml) — добавлен `EVENTS_SERVICE_URL`.
+- Образы в `monolith.yaml`, `movies-service.yaml` заменены на `ghcr.io/gadtakoi/architecture-pro-cinemaabyss/*`.
+- В `dockerconfigsecret.yaml` лежит base64 standalone-конфига для `ghcr.io` с PAT (`read:packages`): Docker Desktop хранит креды в credential store, поэтому в `~/.docker/config.json` нет поля `auth`, и `cat config.json | base64` не подходит.
+- В `kafka.yaml` для локального кластера подняты лимиты JVM (zookeeper переведён на `zookeeper:3.8`, heap Kafka/Zookeeper ограничен) — старый `wurstmeister/zookeeper` (Java 7) не учитывал cgroup-лимиты.
+
+Проверено на локальном кластере (kind + ingress-nginx, `MOVIES_MIGRATION_PERCENT=100`): все поды `Running`, `kubectl -n cinemaabyss get pod` — 7 подов, `https://cinemaabyss.example.com/api/movies` возвращает 200 и список фильмов. Postman-тесты в окружении `kubernetes`: 22 запроса, 42 проверки, 0 ошибок (health-чеки также зелёные).
+
+Вывод `curl -k https://cinemaabyss.example.com/api/movies` через ingress (ingress-nginx отдаёт самоподписанный сертификат, поэтому `-k`):
+
+![API movies через ingress](docs/screenshots/task3-k8s-movies.png)
+
+Логи event-service после вызова тестов:
+
+![Логи event-service](docs/screenshots/task3-k8s-events-log.png)
+
 
 ## Задание 4
 Для простоты дальнейшего обновления и развертывания вам как архитектуру необходимо так же реализовать helm-чарты для прокси-сервиса и проверить работу 
@@ -349,6 +392,20 @@ minikube tunnel
 https://cinemaabyss.example.com/api/movies
 и приложите скриншот развертывания helm и вывода https://cinemaabyss.example.com/api/movies
 
+Установка:
+
+```bash
+kubectl delete all --all -n cinemaabyss
+kubectl delete namespace cinemaabyss
+helm install cinemaabyss ./src/kubernetes/helm --namespace cinemaabyss --create-namespace
+```
+
+Проверено: `helm list` — `cinemaabyss` в статусе `deployed`, 7 подов `Running`, `https://cinemaabyss.example.com/api/movies` возвращает 200, Postman `kubernetes` — 22 запроса / 42 проверки / 0 ошибок.
+
+![Helm release](docs/screenshots/task4-helm.png)
+
+![API movies после Helm](docs/screenshots/task4-helm-movies.png)
+
 
 # Задание 5
 Компания планирует активно развиваться и для повышения надежности, безопасности, реализации сетевых паттернов типа Circuit Breaker и канареечного деплоя вам как архитектору необходимо развернуть istio и настроить circuit breaker для monolith и movies сервисов.
@@ -414,6 +471,13 @@ You can see 21 for the upstream_rq_pending_overflow value which means 21 calls s
 ```
 
 Приложите скриншот работы circuit breaker'а
+
+Реализация:
+- [src/kubernetes/circuit-breaker-config.yaml](src/kubernetes/circuit-breaker-config.yaml) — DestinationRule для `movies-service` и `monolith`: `maxConnections: 1`, `http1MaxPendingRequests: 1`, `maxRequestsPerConnection: 1`, outlierDetection (1 ошибка 5xx за 2s, ejection 30s, 100%).
+- Istio 1.30.9 установлен Helm-чартами `base`, `istiod`, `gateway`; namespace `cinemaabyss` помечен `istio-injection=enabled`, деплойменты перезапущены — поды приложений `2/2` (sidecar). В kind образы Istio брались с `mirror.gcr.io/istio` (Docker Hub из узла работал нестабильно); в обычном кластере `--set global.hub` не нужен.
+- Fortio: 50 соединений, 500 запросов → `Code 200: 13 (2.6 %)`, `Code 503: 487 (97.4 %)`; в конфигурации кластера `max_connections=1`, `max_pending_requests=1`; метрика `response_flags=UO` — 487.
+
+![Circuit breaker](docs/screenshots/task5-circuit-breaker.png)
 
 Удаляем все
 ```bash

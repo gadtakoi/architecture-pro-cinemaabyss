@@ -6,7 +6,6 @@
 *.dylib
 *.test
 *.out
-/vendor/
 /Godeps/
 
 # Go workspace file

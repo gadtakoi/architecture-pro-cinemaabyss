@@ -1,7 +1,7 @@
 const newman = require('newman');
 const fs = require('fs');
 const path = require('path');
-const yargs = require('yargs/yargs');
+const yargs = require('yargs');
 const { hideBin } = require('yargs/helpers');
 
 // Parse command line arguments
@@ -77,7 +77,6 @@ const newmanOptions = {
   reporter: {
     htmlextra: {
       export: path.join(reportsDir, `report-${argv.environment}-${new Date().toISOString().replace(/:/g, '-')}.html`),
-      template: 'default',
       showOnlyFails: false,
       noSyntaxHighlighting: false,
       testPaging: true,
